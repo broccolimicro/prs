@@ -11,7 +11,7 @@ The PRS library depends on the following components:
 - **boolean**: Boolean algebra and expression handling
 - **interpret_boolean**: Boolean expression interpreter
 - **parse_expression**: Expression parser for logical formulas
-- **parse_choy**: Parser for UCS (Unified Circuit Specification)
+- **parse_bok**: Parser for Bok
 - **parse**: General parsing utilities
 - **common**: Common data structures and utility functions
 
@@ -78,7 +78,7 @@ To use the PRS library in your project:
 
 3. Make sure all dependencies are also linked:
    ```
-   -lsch -lphy -lboolean -linterpret_boolean -lparse_expression -lparse_choy -lparse -lcommon
+   -lsch -lphy -lboolean -linterpret_boolean -lparse_expression -lparse_bok -lparse -lcommon
    ```
 
 ## Core Components
