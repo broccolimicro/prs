@@ -1,243 +1,45 @@
-# PRS - Production Rule Set Library
+# PRS — Production Rule Set Library
 
-This library provides a comprehensive framework for the modeling, manipulation, and simulation of asynchronous digital circuits using Production Rule Sets (PRS). It bridges the gap between abstract logical descriptions and physical transistor-level implementations, making it a powerful tool for asynchronous circuit design, analysis, and verification.
+PRS is a C++20 library for designing and simulating asynchronous digital circuits. In these circuits, signals can change in response to other signals without waiting for a shared clock.
 
-## Dependencies
+You can use PRS to describe when signals should change, simulate how those changes propagate, and turn the circuit into a transistor-level schematic.
 
-The PRS library depends on the following components:
+## What does a production rule look like?
 
-- **sch**: Schematic representation for circuit elements
-- **phy**: Physical layout and technology parameters
-- **boolean**: Boolean algebra and expression handling
-- **interpret_boolean**: Boolean expression interpreter
-- **parse_expression**: Expression parser for logical formulas
-- **parse_bok**: Parser for Bok
-- **parse**: General parsing utilities
-- **common**: Common data structures and utility functions
+Two rules describe an inverter, a circuit whose output is the opposite of its input.
 
-For testing, additional dependencies include:
-- **interpret_prs**: PRS interpreter 
-- **parse_prs**: PRS format parser
-- **parse_spice**: SPICE netlist parser
-- **parse_dot**: DOT graph format parser
-- **ucs**: Unified Circuit Specification library
-
-## Build and Installation
-
-### Requirements
-
-- C++17 compatible compiler (g++, clang++)
-- Make build system
-- All dependency libraries must be available in the parent directory (`../`)
-
-### Building the Library
-
-To build the library, simply run:
-
-```bash
-make
+```text
+in  -> out-
+~in -> out+
 ```
 
-This will compile the library and generate `libprs.a` in the current directory.
+- `in -> out-` means a high input drives the output low.
+- `~in -> out+` means a low input drives the output high.
 
-### Building and Running Tests
+The expression on the left is the *guard*. It tells you when the rule applies. On the right, `+` means drive high and `-` means drive low.
 
-To build and run the test suite (requires Google Test framework):
+Writing the two directions separately lets you describe circuits that remember a value. For example, a [Muller C-element](docs/concepts/production-rules.md) changes its output when its inputs agree and holds the previous value when they disagree.
 
-```bash
-make tests
-./test
-```
+## What can you do with PRS?
 
-The test binary will verify all library functionality.
+PRS represents a circuit as a network of wires (called *nets*) and switching devices. The same network supports logic analysis, simulation, and schematic generation. In the inverter above, you can trace the first rule to a device that connects the output to ground and the second to one that connects it to the supply.
 
-### Cleaning the Build
+- **Analyze the logic.** Start with an output and [recover the conditions](docs/circuit.md#translate-between-guards-and-devices) that drive it high or low. This lets you check how a change to the wiring affects the rules.
+- **Investigate timing.** The [event-driven simulator](docs/concepts/transition-semantics.md) tracks pending signal changes. You can explore what happens when an input changes again before the output responds.
+- **Check state retention.** Inspect [drive strengths](docs/concepts/state-and-strength.md) to distinguish a floating wire from two devices driving opposite values. Add weak feedback, called a *keeper*, to hold a value until a stronger driver takes over.
+- **Prepare a transistor schematic.** [Adjust signal polarities](docs/concepts/polarity.md) for CMOS, size devices, and generate a schematic using technology data. You can also extract rules from an existing schematic to examine its behavior.
 
-To clean up build artifacts:
+## Get started
 
-```bash
-make clean       # Clean all build artifacts
-make cleantest   # Clean only test-related artifacts
-```
+[Build PRS and run the inverter test](docs/README.md#build-and-run-a-first-test). The build expects several related libraries in sibling directories. The guide lists the dependencies and explains how to configure GoogleTest.
 
-### Linking with Your Project
+Then follow the same inverter through the library.
 
-To use the PRS library in your project:
+1. [Build the circuit in C++](docs/circuit.md#build-an-inverter-without-a-parser) using nets and switching devices.
+2. [Simulate both input values](docs/simulation.md#run-the-inverter) and check the output after each change.
+3. [Convert the circuit to a schematic](docs/synthesis.md#netlist-conversion) using technology data.
 
-1. Include the header files in your source code:
-   ```cpp
-   #include <prs/production_rule.h>
-   #include <prs/simulator.h>
-   // ... other headers as needed
-   ```
-
-2. Add the library to your compiler/linker flags:
-   ```
-   -I/path/to/prs -L/path/to/prs -lprs
-   ```
-
-3. Make sure all dependencies are also linked:
-   ```
-   -lsch -lphy -lboolean -linterpret_boolean -lparse_expression -lparse_bok -lparse -lcommon
-   ```
-
-## Core Components
-
-### Production Rule Set (`production_rule_set`)
-
-The foundational data structure representing an asynchronous circuit as a collection of:
-
-- **Nets**: Signal wires with properties including names, regions, and connection information
-- **Devices**: Transistors connecting nets (source, gate, drain) with properties like threshold and driver values
-- **Attributes**: Device properties such as strength (weak/strong), delay characteristics, and sizing information
-
-Key operations include:
-- Building circuits by adding devices and connecting nets
-- Manipulating circuit topology (connecting, replacing, inverting nets)
-- Adding standard structures (inverters, buffers, keepers)
-- Circuit verification and validation
-- Device sizing and optimization
-
-### Circuit Simulator (`simulator`)
-
-Event-driven simulator for PRS circuits featuring:
-
-- **State Tracking**: Maintains both instantaneous and target circuit states
-- **Event Scheduling**: Uses calendar queue for efficient time-ordered event processing
-- **Signal Resolution**: Handles conflicts based on signal strengths (power, normal, weak, floating)
-- **Signal Propagation**: Accurate modeling of transitions through combinational logic
-
-The simulator supports:
-- Setting input values and observing output responses
-- Fine-grained control over simulation timing
-- Reset and initialization procedures
-- Handling of signal interference and stability
-
-### Bubble Reshuffling (`bubble`)
-
-Implementation of the bubble reshuffling algorithm for signal polarity optimization:
-
-- Constructs a graph representation of signal dependencies
-- Identifies cycles and isochronic forks in asynchronous circuits
-- Optimizes signal polarities to push inversions off isochronic forks
-- Makes circuits CMOS-implementable by strategic placement of inverters
-
-### Synthesis and Translation (`synthesize`)
-
-Tools to convert between logical descriptions and physical implementations:
-
-- `build_netlist`: Converts PRS to SPICE netlists with appropriate transistor sizing
-- `extract_rules`: Derives production rules from transistor-level netlists for analysis and verification
-
-### Event Scheduling (`calendar_queue`)
-
-Efficient priority queue implementation optimized for discrete event simulation:
-
-- Hierarchical bucket structure for O(1) average case operations
-- Adaptive bucket sizing based on event distribution
-- Supports event rescheduling and cancellation
-
-## Usage Examples
-
-### Building a Circuit
-```cpp
-// Create a new production rule set
-prs::production_rule_set pr;
-
-// Define nets
-int a = pr.netIndex("a", 0, true);
-int b = pr.netIndex("b", 0, true);
-int c = pr.netIndex("c", 0, true);
-
-// Define power nets
-int vdd = pr.netIndex("Vdd", 0, true);
-int gnd = pr.netIndex("GND", 0, true);
-pr.set_power(vdd, gnd);
-
-// Create an inverter (a→b)
-pr.add_inverter_between(a, b);
-
-// Create a NAND gate (b&c→d)
-boolean::cube guard;
-guard.set_var(b, 1);
-guard.set_var(c, 1);
-int d = pr.netIndex("d", 0, true);
-pr.add(guard, d, 0);  // b&c → d-
-```
-
-### Simulating a Circuit
-```cpp
-// Create simulator with the pr
-prs::simulator sim(&pr);
-
-// Reset to initial state
-sim.reset();
-
-// Set input and run simulation
-sim.set(pr.netIndex("a"), 1);  // Set 'a' high
-while(!sim.enabled.empty()) {
-    sim.fire();  // Process next event
-}
-
-// Check output value
-int output_net = pr.netIndex("d");
-int value = sim.encoding.get_val(output_net);
-```
-
-### Circuit Transformations
-```cpp
-// Perform bubble reshuffling to optimize signal polarities
-prs::bubble optimizer;
-optimizer.load_prs(pr);
-optimizer.reshuffle();
-optimizer.save_prs(&pr);
-
-// Add keeper prs to maintain state
-pr.add_keepers();
-
-// Size devices based on stack length
-pr.size_devices();
-```
-
-## Known Limitations
-
-The PRS library has several known limitations that users should be aware of:
-
-1. **Dividing Signals**: The bubble reshuffling algorithm cannot handle dividing signals (same signal driving multiple outputs with conflicting polarities). These create isochronic cycles with bubbles that cannot be resolved.
-
-2. **Gating Signals**: Signals used in contradictory ways within the same gate (both active-high and active-low) cannot be properly handled by the bubble reshuffling algorithm.
-
-3. **Non-CMOS-Implementable Circuits**: Some circuits with complex feedback structures may not be CMOS-implementable regardless of bubble reshuffling.
-
-### Validation Controls
-
-The library offers several validation settings (disabled by default) that can be enabled to detect potential issues:
-
-```cpp
-// Enable to require all nodes to have defined drivers
-circuit.require_driven = true;  
-
-// Enable to detect glitches/hazards
-circuit.require_stable = true;  
-
-// Enable to prohibit Vdd to GND shorts
-circuit.require_noninterfering = true;  
-
-// Enable to detect non-adiabatic transitions
-circuit.require_adiabatic = true;  
-```
-
-### Behavior Configuration
-
-The library also provides behavior settings that can affect circuit analysis:
-
-```cpp
-// Enable to prevent NMOS from driving weak 1 and PMOS from driving weak 0
-circuit.assume_nobackflow = true;  
-
-// Enable to hold value at all named nodes (staticizers)
-circuit.assume_static = true;  
-```
+The [developer guide](docs/README.md) explains the circuit model, timing, and design decisions. The [test suite](tests/) contains more examples, including signal interference and circuit transformations.
 
 ## License
 
@@ -246,12 +48,12 @@ Licensed by Broccoli, LLC under GNU GPL v3.
 Written by Ned Bingham.
 Copyright © 2020 Broccoli, LLC.
 
-Haystack is free software: you can redistribute it and/or modify
+Bok is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
-Haystack is distributed in the hope that it will be useful,
+Bok is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
