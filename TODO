@@ -72,3 +72,118 @@ questions below need tests or a decision about the intended behavior.
   actual opposing paths. Test the [fixed ratio assumption](prs/production_rule.cpp#L1580)
   with competing strengths above and below one and verify that each
   intended transition can override the keeper.
+
+## Circuit test plan
+
+Work through the suites in the order below. Reuse the same circuits and
+stimuli across construction, simulation, transformation and extraction.
+Include regressions from [BUGS](BUGS) in these workflows where practical.
+For open design questions above, record the observed trace and agree on
+the intended behavior before making it a permanent assertion.
+
+### 1. Shared test infrastructure
+
+- [ ] Extend [helpers.h](tests/helpers.h) and [helpers.cpp](tests/helpers.cpp)
+  with bounded runs to quiescence, a transition count or a signal value.
+  On timeout, report the trace and pending events.
+- [ ] Make sampled timing reproducible and exercise alternative legal event
+  orders. Check causal ordering and delay bounds unless timing is controlled.
+- [ ] Run the circuit consistency checker described above after each
+  structural pass. Compare combinational truth tables and asynchronous
+  interface traces by signal name, accounting for polarity changes and
+  permitted differences in internal timing.
+
+### Critical workflows
+
+- [ ] **2. Muller C-element.** Drive `a & b -> x+` and `~a & ~b -> x-`
+  through `00 → 01 → 11 → 01 → 00 → 10 → 11 → 10 → 00`. With retention,
+  expect `x = 0 0 1 1 0 0 1 1 0` after settling each step. Compare static
+  assumptions, an unprotected node and inserted feedback. Disable
+  `assume_static` when testing real keepers. Verify loss of drive without
+  feedback, weak retention and strong override in both directions. Check
+  strength, stability and pending events before and after sizing and
+  schematic conversion.
+
+- [ ] **3. Four-phase handshake.** Extend the reset fixture in
+  [simulator_test.cpp](tests/simulator_test.cpp) through reset release,
+  request, delayed acknowledgement and return to idle. Stall the receiver,
+  send consecutive transactions and reset mid-transfer. Verify causal
+  ordering, one delivery per accepted request, no premature acceptance
+  under backpressure and a clean restart without stale events.
+
+- [ ] **4. Regional forks.** Feed a completion detector from consumers of
+  `req`, `req'1` and `req'2`. Vary branch arrival, net creation and device
+  insertion order on both edges over repeated transactions. Check distinct
+  local IDs, consumer observations and completion timing. Drain ordinary
+  events, call `wait()`, then fire reconciliation events and check that
+  `encoding` and `global` converge. Repeat after reshuffling and conversion.
+
+- [ ] **5. Reconvergent hazards.** Split an input across fast and slow paths
+  that reconverge at a logically constant output. Exercise both arrival
+  orders, reverse the input mid-transition, withdraw a pending guard and
+  enable an opposing drive. Track pending events, strength, instability and
+  interference. Remove the conflict and drain without further input to
+  resolve the open question about automatic glitch recovery.
+
+- [ ] **6. Synthesis round trip.** Parse a stateful buffer, reshuffle,
+  insert keepers, size, build a schematic, extract and replay transactions.
+  Compare reset, retention, port declarations, rails, regional groups,
+  conducting paths, model variants, rounded geometry and effective drive.
+  Track validation directives separately. Also import independently built
+  schematics with reversed terminals, alternative or missing supplies and
+  malformed terminal mappings (B03, B05). Check diagnostics for invalid
+  input before attempting simulation.
+
+### High-priority workflows
+
+- [ ] **7. Bubble reshuffling.** Compare behavior before and after
+  `load_prs()`, `reshuffle()`, `complete()` and `save_prs()` on shared logic,
+  a C-element and a feedback controller with isochronic forks. Check
+  interface polarity, retention, legal handshake order and CMOS compatibility
+  for solvable cases. Verify conflict reporting for negative cycles. Reuse
+  the optimizer on a smaller acyclic circuit and compare with a fresh
+  instance (B06).
+
+- [ ] **8. Dual-rail pipeline.** Send true, false, false, true with a spacer
+  before and after each token. Skew rail delays and stall the receiver.
+  Check valid completion, data retention, mutual exclusion throughout each
+  legal trace, spacer propagation and two distinct deliveries of repeated
+  data. Inject the invalid both-high code and check the receiver's specified
+  error handling.
+
+- [ ] **9. Pass-transistor multiplexer.** Compare a two-input pass network
+  and complementary transmission gates driving an inverter. Sweep data and
+  select combinations, toggle selected and unselected inputs, then overlap
+  or disconnect the switches with opposing data. Repeat with a keeper and
+  both backflow settings. Check strength loss, contention, floating drive
+  and recovery. Characterize reverse conduction separately until specified.
+
+- [ ] **10. Guard factoring.** Build a pull-down for `a & (b | c) & (d | e)`
+  and its complementary pull-up from parsed rules, factored covers and
+  explicit devices. Compare recovered guards and simulated outputs for all
+  32 assignments against the expression. Inspect shared devices and internal
+  nodes, disable shared paths and check for unintended conduction. Vary rule
+  and literal order and repeat after source/drain normalization.
+
+- [ ] **11. Device sizing.** Compare an inverter, NAND2, NAND4, NOR4, AOI21,
+  a keeper-backed C-element and the multiplexer. Check stack compensation,
+  asymmetric and shared paths, externally driven sources and keeper
+  override. Verify valid technology dimensions, expected weak and forced
+  classifications and preserved behavior after sizing.
+
+- [ ] **12. Sustained scheduling.** Compare a calendar queue with an
+  independent ordered reference after each operation. Mix bursts, widely
+  spaced times, earlier moves across occupied and empty buckets, cancellation,
+  resizing, event reuse and reset. Drain completely and check time order,
+  live handles, counts and exactly one firing per surviving event (B01).
+  Compare tied events as a group unless their order is specified. Exercise
+  the simulator separately with banks of delayed gates and reconvergent paths.
+
+### Medium-priority workflow
+
+- [ ] **13. Validation diagnostics.** Drive a shared bus and receiver through
+  gaps, overlapping equal and opposing drives, weak versus strong contention,
+  withdrawn guards and switching across unequal potentials. Exercise
+  `require_driven`, `require_noninterfering`, `require_stable` and
+  `require_adiabatic`. Check the signal and violation reported, the resulting
+  simulation state and the absence of false positives on legal transfers.
