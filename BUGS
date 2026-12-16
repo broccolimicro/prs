@@ -1,0 +1,74 @@
+# PRS known bugs
+
+All entries are open. "Reproduced" means a focused example demonstrated the
+failure. "Source review" means the code path was identified by inspection.
+See [TODO](TODO) for design questions and follow-up work.
+
+## Reproduced
+
+### B01  High — Changing priority can duplicate an event and lose another
+
+[calendar_queue::set](prs/calendar_queue.h#L415) changes the value before
+removing the event. Removal uses the new priority to find the old bucket.
+
+    calendar_queue<int> q(8, 2);
+    auto e = q.push(130);
+    q.push(70);
+    q.set(e, 65);
+    int first = q.pop();
+    int second = q.pop();
+
+Expected 65 then 70. Observed 65 twice. Remove the event before changing its
+value. Test moves into occupied and empty buckets and check the final count.
+
+### B02  High — Copying a calendar queue fails to compile
+
+Instantiate the [copy constructor](prs/calendar_queue.h#L63) with
+`calendar_queue<int> a; auto b = a;`. The constructor initializes an event
+from a pointer and then uses it as a pointer.
+
+Further issues found by inspection include dereferencing a null free list
+and omitting the priority functor. Queue assignment can retain pointers into
+the source. A simulator copy would also need to rebind its per-net event
+pointers. See [TODO](TODO) for ownership and regression tests.
+
+### B03  High — A string literal creates an unnamed net
+
+With the [net overloads](prs/production_rule.h#L78), `prs::net n("Reset");`
+selects the bool constructor. The name is empty and keep is true. This also
+affects [fallback supply creation](prs/synthesize.cpp#L189) during extraction.
+
+Use an explicit std::string as a workaround. Test literal and string names,
+the Boolean keep constructor, and extraction with both supply names missing.
+
+### B04  High — A failed lookup can crash simulator::set
+
+A missing name can make [netIndex](prs/production_rule.cpp#L241) return -1.
+Passing that result to [set](prs/simulator.cpp#L565) caused a segmentation
+fault in the inverter example after B03. The bounds check for cancelling
+pending events leaves other vector accesses unprotected.
+
+Reject invalid IDs before accessing state. Test -1 and the circuit's net
+count, with validation flags both enabled and disabled.
+
+## Source review
+
+### B05  High — Unmapped schematic terminals produce invalid net IDs
+
+[extract_rules](prs/synthesize.cpp#L207) leaves an unmapped gate, source or
+drain at result.nets.size(). [add_mos](prs/production_rule.cpp#L747) then
+indexes the net vector with that ID. Diagnose an unmapped terminal before
+adding the device. Test each missing terminal independently.
+
+### B06  Medium — Reusing a bubble graph retains old cycles
+
+[load_prs](prs/bubble.cpp#L60) clears the graph and polarity vectors but
+retains cycles. [save_prs](prs/bubble.cpp#L309) can then report stale cycles
+or look up old net IDs in a smaller circuit. Load a cyclic circuit followed
+by a smaller acyclic one. Compare the second result with a fresh optimizer.
+
+### B07  Low — Assumption output runs into the first net
+
+The working-tree version of [print](prs/production_rule.cpp#L173) omits a
+line break after the assumption flags. Check that the first net starts on
+its own line with either flag, both flags and neither flag enabled.

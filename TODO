@@ -1,0 +1,74 @@
+# PRS development tasks
+
+See [BUGS](BUGS) for individual defects and reproduction steps. The open
+questions below need tests or a decision about the intended behavior.
+
+## Correctness and ownership
+
+- [ ] Fix B01–B07 and add the regression cases described in BUGS.
+- [ ] Define whether [queue updates](prs/calendar_queue.h#L415) can move an
+  event later. Test equal, earlier and later priorities across buckets.
+- [ ] Decide whether queues and [simulators](prs/simulator.h#L62) support
+  copying and assignment. Disable unsupported operations explicitly. For
+  supported copies, preserve the priority functor and rebuild internal
+  pointers. Test empty, pending and recycled events, then reset or destroy
+  the original and advance the copy independently.
+- [ ] Add a [circuit consistency checker](prs/production_rule.h#L118).
+  Validate terminal bounds, reverse lists, threshold and driver partitions,
+  duplicate entries, remote groups and reciprocal power mirrors. Run it
+  after rewiring, inversion, keeper insertion and normalization in tests.
+- [ ] Document invalid index conventions and check public entry points.
+  Distinguish a failed lookup from a sentinel that requests the next event.
+
+## Simulation semantics
+
+- [ ] Specify when [schedule](prs/simulator.cpp#L127) should keep, replace
+  or merge a pending transition and when to change its firing time. Test
+  faster and slower paths, withdrawn guards, strength changes and opposing
+  requests. Resolve B01 before using queue priority updates here.
+- [ ] Investigate [propagation order](prs/simulator.cpp#L212). Build the
+  same circuit with different internal node and signal insertion orders.
+  Check for transient floating or conflicting values that schedule spurious
+  unstable events before an isochronic fork settles.
+- [ ] Define [reverse pass-device propagation](prs/simulator.cpp#L193).
+  Reverse traversal is disabled in propagate and evaluate. Drive each end
+  independently and test cycles, backflow and strength loss.
+- [ ] Specify [strength and instability resolution](prs/simulator.cpp#L311).
+  Cover weak versus strong unstable paths, equal opposing drives, temporary
+  disconnection and keeper takeover. Check value, strength and stability.
+- [ ] Decide how [glitches resolve](prs/simulator.cpp#L416). Remove a
+  temporary conflict and drain the queue without further input. Check
+  whether the model needs a recovery event.
+- [ ] Review [instantaneous propagation](prs/simulator.cpp#L435). Test
+  whether adding an observer changes a nonzero delay. Decide where to
+  encode zero-delay paths and verify regional timing across import/export.
+
+## Netlist conversion
+
+- [ ] Preserve [I/O declarations](prs/synthesize.cpp#L22) across conversion.
+  Round-trip ordinary ports, internal nets, regional aliases and rails.
+- [ ] Review [supply detection](prs/synthesize.cpp#L168). Test multiple
+  domains, custom names, missing rails and names such as vdd_enable.
+  Decide how callers can supply explicit rail mappings.
+- [ ] Extend the [round-trip test](tests/synthesize_test.cpp) beyond logic.
+  Compare geometry, variant, effective drive and weak/force attributes.
+  Document losses due to rounding and attribute inference.
+
+## Polarity and sizing
+
+- [ ] Define [inversion through pass devices](prs/production_rule.cpp#L1005)
+  with data-driven sources. Diagnose unsupported cases and report remaining
+  polarity conflicts with their affected nets.
+- [ ] Handle [externally driven stacks](prs/production_rule.cpp#L1407).
+  Decide how to estimate an unknown source strength or report it. Check
+  adjacent device widths for avoidable layout notches.
+- [ ] Account for [NMOS and PMOS strength](prs/production_rule.cpp#L1420)
+  and [mixed model variants](prs/synthesize.cpp#L45) in sizing. Test
+  asymmetric pull-up and pull-down networks.
+- [ ] Evaluate [shared conducting paths](prs/production_rule.cpp#L1469)
+  under each feasible guard. Compare area and minimum effective drive
+  against the existing stack-length heuristic.
+- [ ] Size [weak feedback](prs/production_rule.cpp#L1511) relative to the
+  actual opposing paths. Test the [fixed ratio assumption](prs/production_rule.cpp#L1580)
+  with competing strengths above and below one and verify that each
+  intended transition can override the keeper.
