@@ -119,6 +119,25 @@ the intended behavior before making it a permanent assertion.
   that `Rr` holds through undriven intervals and that no instability is
   reported. Bound the run by completed transfers and an event budget.
 
+- [ ] **Internal nodes in switching stacks.** Reuse the WCHB and a factored
+  CMOS gate with a shared pull-down path. Drive an internal node, isolate
+  it by opening the rail-side switch, then reconnect the stack in both
+  orders. Repeat for the pull-up network. Compare static retention on and
+  off. Trace strength changes even when the stored bit stays the same.
+  Check that a disconnected branch cannot disturb an independently driven
+  output and that restoring drive reaches every enabled consumer.
+- [ ] **Internal settling and pending requests.** Repeat the same legal
+  transfers with different internal node IDs and device insertion orders,
+  holding external timing fixed. Include a fork that switches several
+  devices in one propagation step. Compare visible traces and diagnostics,
+  recording the first evaluation that creates or changes a pending request.
+  Check for false instability even if the final output recovers. As a
+  control, withdraw a real pending guard and verify instability detection.
+- [ ] **Internal timing.** Compare a nonzero-delay stack with and without
+  an extra gate sensing its intermediate node. Record which updates occur
+  immediately and which enter the queue. Use the result to settle the
+  observer timing question under Simulation semantics.
+
 - [ ] **4. Regional forks.** Feed a completion detector from consumers of
   `req`, `req'1` and `req'2`. Vary branch arrival, net creation and device
   insertion order on both edges over repeated transactions. Check distinct
