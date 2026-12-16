@@ -72,3 +72,18 @@ by a smaller acyclic one. Compare the second result with a fresh optimizer.
 The working-tree version of [print](prs/production_rule.cpp#L173) omits a
 line break after the assumption flags. Check that the first net starts on
 its own line with either flag, both flags and neither flag enabled.
+
+## User reports awaiting reproduction
+
+### B08  High — False instability on Rr with assume_static
+
+In a dataless source → weak-condition half-buffer (WCHB) → sink circuit
+with `assume_static` enabled, an internal node reportedly causes the
+simulator to flag the buffer's outgoing request `Rr` as unstable. During
+a legal handshake, `Rr` should hold its value when neither rule drives it
+and transition only when the corresponding guard enables it.
+
+Trace the internal node and `Rr` together through evaluation, scheduling
+and firing in [simulator.cpp](prs/simulator.cpp). Check where the first
+unstable value appears and whether a pending request changes before firing.
+The triggering event order and root cause remain unverified.

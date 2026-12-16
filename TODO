@@ -5,7 +5,7 @@ questions below need tests or a decision about the intended behavior.
 
 ## Correctness and ownership
 
-- [ ] Fix B01–B07 and add the regression cases described in BUGS.
+- [ ] Fix B01–B08 and add the regression cases described in BUGS.
 - [ ] Define whether [queue updates](prs/calendar_queue.h#L415) can move an
   event later. Test equal, earlier and later priorities across buckets.
 - [ ] Decide whether queues and [simulators](prs/simulator.h#L62) support
@@ -110,6 +110,14 @@ the intended behavior before making it a permanent assertion.
   send consecutive transactions and reset mid-transfer. Verify causal
   ordering, one delivery per accepted request, no premature acceptance
   under backpressure and a clean restart without stale events.
+
+- [ ] **Dataless WCHB regression (B08).** Connect a source, weak-condition
+  half-buffer and sink with `assume_static` enabled and no explicit keeper.
+  Run several four-phase transfers with prompt and delayed acknowledgements.
+  Trace internal node values and strengths alongside pending and fired `Rr`
+  transitions. Check that each transfer has one stable request rise and fall,
+  that `Rr` holds through undriven intervals and that no instability is
+  reported. Bound the run by completed transfers and an event budget.
 
 - [ ] **4. Regional forks.** Feed a completion detector from consumers of
   `req`, `req'1` and `req'2`. Vary branch arrival, net creation and device
